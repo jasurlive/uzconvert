@@ -1,14 +1,18 @@
+import { useRef, useState, type DragEvent } from "react";
 import {
   FiCheck,
   FiCopy,
   FiCornerUpLeft,
   FiCornerUpRight,
+  FiDownload,
   FiRepeat,
   FiTrash2,
+  FiUpload,
 } from "react-icons/fi";
 import "../css/converter.css";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import Review from "../components/Review";
 import { useConverter } from "../hooks/LOCAL/useConverter";
 import { useCopy } from "../hooks/LOCAL/useCopy";
 import { useShortcuts } from "../hooks/LOCAL/useShortcuts";
@@ -30,13 +34,36 @@ const hasSelection = (e: KeyboardEvent) => {
 
 const count = (text: string) => {
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-  return `${words} words · ${text.length} chars`;
+  return `${words.toLocaleString()} words · ${text.length.toLocaleString()} chars`;
 };
+
+function download(text: string, direction: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = direction === "lat2cyr" ? "kirill.txt" : "lotin.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function Converter() {
   const c = useConverter();
   const { copy, copied } = useCopy();
   const [inputLabel, outputLabel] = LABELS[c.direction];
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const openFile = async (file?: File) => {
+    if (file) c.setText(await file.text());
+  };
+
+  const onDrop = (e: DragEvent) => {
+    const file = e.dataTransfer.files[0];
+    setDragging(false);
+    if (!file) return; // plain text drag: let the textarea handle it
+    e.preventDefault();
+    openFile(file);
+  };
 
   useShortcuts(
     {
@@ -45,6 +72,10 @@ export default function Converter() {
       "ctrl+y": c.redo,
       "ctrl+c": (e) => (hasSelection(e) ? false : void copy(c.result)),
       "ctrl+x": (e) => (hasSelection(e) ? false : c.clear()),
+      "ctrl+s": () => {
+        if (c.result) download(c.result, c.direction);
+      },
+      "ctrl+o": () => fileInput.current?.click(),
     },
     { inInputs: true },
   );
@@ -61,7 +92,7 @@ export default function Converter() {
       >
         <button
           type="button"
-          className="page-button page-button-icon"
+          className="page-button page-button-icon conv-swap"
           onClick={c.swap}
           title="Swap direction"
         >
@@ -69,11 +100,39 @@ export default function Converter() {
         </button>
       </Header>
 
-      <main className="page-section conv-grid">
-        <section className="conv-pane">
+      <main className="conv-grid">
+        <section
+          className={`conv-pane ${dragging ? "conv-dragging" : ""}`}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              setDragging(true);
+            }
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+        >
           <div className="conv-bar">
             <h2 className="conv-label">{inputLabel}</h2>
             <div className="conv-tools">
+              <button
+                type="button"
+                className="page-button page-button-icon"
+                onClick={() => fileInput.current?.click()}
+                title="Open a .txt file (Ctrl+O), or drop it here"
+              >
+                <FiUpload />
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".txt,.md,.csv,.srt,text/*"
+                hidden
+                onChange={(e) => {
+                  openFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
               <button
                 type="button"
                 className="page-button page-button-icon"
@@ -109,8 +168,8 @@ export default function Converter() {
             onChange={(e) => c.setText(e.target.value)}
             placeholder={
               c.direction === "lat2cyr"
-                ? "Matnni shu yerga yozing…"
-                : "Матнни шу ерга ёзинг…"
+                ? "Matnni shu yerga yozing yoki .txt faylni tashlang…"
+                : "Матнни шу ерга ёзинг ёки .txt файлни ташланг…"
             }
             spellCheck={false}
             aria-label={inputLabel}
@@ -125,7 +184,16 @@ export default function Converter() {
             <div className="conv-tools">
               <button
                 type="button"
-                className={`page-button page-button-icon ${copied ? "conv-copied" : ""}`}
+                className="page-button page-button-icon"
+                onClick={() => download(c.result, c.direction)}
+                disabled={!c.result}
+                title="Download .txt (Ctrl+S)"
+              >
+                <FiDownload />
+              </button>
+              <button
+                type="button"
+                className={`page-button page-button-icon ${copied ? "is-active" : ""}`}
                 onClick={() => copy(c.result)}
                 disabled={!c.result}
                 title="Copy (Ctrl+C)"
@@ -136,16 +204,19 @@ export default function Converter() {
             </div>
           </div>
           <textarea
-            className="conv-text conv-output"
+            className={`conv-text conv-output ${c.pending ? "conv-pending" : ""}`}
             value={c.result}
             readOnly
             spellCheck={false}
             aria-label={outputLabel}
+            aria-busy={c.pending}
             onFocus={(e) => e.target.select()}
           />
           <p className="conv-count">{count(c.result)}</p>
         </section>
       </main>
+
+      <Review items={c.review} />
 
       {c.direction === "lat2cyr" && (
         <ul className="conv-hints" aria-label="Typing hints">

@@ -9,18 +9,24 @@ Built on the [django-react](https://github.com/jasurlive/django-react) `front/` 
 
 ## Features
 
-- Latin → Cyrillic (digraphs `sh ch ts yo yu ya o' g'`, `е`/`э` by position, `yo'` → `йў`)
-- Cyrillic → Latin (`ШАҲАР` → `SHAHAR`, `Шаҳар` → `Shahar`, `ер` → `yer`)
-- **Swap** button: flips the direction, the result becomes the new input
-- Accepts every Uzbek apostrophe: `'` `` ` `` `ʻ` `’` `‘`
-- Undo / redo (direction included), clear, copy with "Copied!" feedback
-- Word / character counter
-- Text and direction are remembered in the browser
-- Light / dark theme, sidebar on desktop, bottom bar on mobile
+- Latin → Cyrillic and Cyrillic → Latin, **Swap** flips direction (result becomes the input)
+- **Smart conversion for large texts** (word-level, `src/lib/transliterate.ts` + `src/lib/lexicon.ts`):
+  - `ts` is `тс` for native t + s (`ketsa` → кетса, `aytsin` → айтсин) and `ц` in loanwords (`militsiya`, `protsent`, `kontsert`, `abzats`)
+  - official-Latin `s` for ц: `sirk` → цирк, `konsert` → концерт, `stansiya` → станция, `aksiya` → акция
+  - lost `ь` / `ъ`: `aprel` → апрель (`aprelda` → апрелда), `kompyuter` → компьютер, `obyekt` → объект, `Vasilyev` → Васильев
+  - apostrophes as quotes stay quotes (`'yaxshi'` → `'яхши'`), `tog'` → тоғ, `Is'hoq` → Исҳоқ
+  - URLs, emails, @mentions, Roman numerals (`XXI`) and English-looking words (`Facebook`, `iPhone`) are left alone
+  - Cyrillic → Latin follows the official rules: `цирк` → sirk, `милиция` → militsiya, `объект` → obyekt; `o'` or `oʻ` style
+- ~1,100 built-in loanwords and names (`src/lib/words.ts`, written in Cyrillic, checked both ways by `tests/words.test.ts`)
+- **Check words**: words the converter guessed on are listed under the result; one click fixes every occurrence and saves it
+- **Dictionary** page: your own spellings, also cover suffixes (`spetsnaz` → `spetsnazlar`), used in both directions
+- Open / drop a `.txt` file, download the result, undo / redo, copy, word counter
+- Text, settings and dictionary stay in the browser
+- 7 themes, collapsible sidebar on desktop, floating bar on mobile (latest [django-react](https://github.com/jasurlive/django-react) template)
 
 ## Typing hints (Latin → Cyrillic)
 
-`w`=ь · `ww`=щ `Ww`=Щ · `qw`=ы `Qw`=Ы · `ts`=ц `Ts`=Ц · `yo`=ё `Yo`=Ё · `'`=ъ
+`w`=ь · `ww`=щ `Ww`=Щ · `qw`=ы `Qw`=Ы · `ts`=ц at the start of a word / in loanwords · `yo`=ё `Yo`=Ё · `'` between letters=ъ
 
 ## Shortcuts
 
@@ -30,7 +36,10 @@ Built on the [django-react](https://github.com/jasurlive/django-react) `front/` 
 | `Ctrl+X` | clear input (native cut when text is selected) |
 | `Ctrl+Z` | undo |
 | `Ctrl+Shift+Z`, `Ctrl+Y` | redo |
-| `Ctrl+J` | toggle theme |
+| `Ctrl+O` | open a .txt file |
+| `Ctrl+S` | download the result |
+| `Ctrl+J` | next theme |
+| `` ` `` | collapse / expand the sidebar |
 
 ## Run
 
@@ -39,7 +48,7 @@ npm install
 npm run dev          # http://localhost:1212
 ```
 
-Needs Node 20.19+ or 22.12+.
+Needs Node 22.18+ (tests run TypeScript directly).
 
 | Command | Does |
 | --- | --- |
@@ -48,6 +57,7 @@ Needs Node 20.19+ or 22.12+.
 | `npm run preview` | serve the build |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | oxlint |
+| `npm test` | converter tests (`tests/`) |
 
 ## Structure
 
