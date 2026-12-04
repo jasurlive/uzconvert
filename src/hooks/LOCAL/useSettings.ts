@@ -1,15 +1,17 @@
 import { createStore } from '../../lib/store'
-import type { Dictionary } from '../../lib/transliterate'
+import type { Alphabet, Dictionary } from '../../lib/transliterate'
 
 export type Settings = {
   keepForeign: boolean // leave Facebook, iPhone, Windows ... as they are
   apostrophe: 'ascii' | 'unicode' // Cyrillic -> Latin: o' g' ' or oʻ gʻ ʼ
+  alphabet: Alphabet // Latin side: 1995 (oʻ gʻ sh ch) or new (ö ğ ş ç)
 }
 
-const settings = createStore<Settings>('uzconvert-settings', { keepForeign: true, apostrophe: 'ascii' })
+const DEFAULTS: Settings = { keepForeign: true, apostrophe: 'ascii', alphabet: 'old' }
+const settings = createStore<Settings>('uzconvert-settings', DEFAULTS)
 
 export function useSettings() {
-  const value = settings.use()
+  const value = { ...DEFAULTS, ...settings.use() } // settings saved before a field existed
   const update = (patch: Partial<Settings>) => settings.set((s) => ({ ...s, ...patch }))
   return { settings: value, update }
 }

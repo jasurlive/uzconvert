@@ -13,7 +13,14 @@ export type Options = {
   dictionary?: Dictionary // user words, Latin -> Cyrillic (used in reverse for Cyrillic -> Latin)
   keepForeign?: boolean // leave English-looking words (Google, iPhone, Windows) as they are
   apostrophe?: 'ascii' | 'unicode' // Cyrillic -> Latin: o' g' ' or the official oʻ gʻ ʼ
+  alphabet?: Alphabet // Cyrillic -> Latin: 1995 alphabet (oʻ gʻ sh ch) or the new one (ö ğ ş ç)
 }
+
+// 'new': the reformed Latin alphabet (law OʻRQ-1184), see https://alfavit.uz/alphabet
+// Oʻ -> Ö, Gʻ -> Ğ, Sh -> Ş, Ch -> Ç, ц -> s; the apostrophe is only the tutuq belgisi ʼ
+export type Alphabet = 'old' | 'new'
+
+const NEW_LETTERS = /[ÖöĞğŞşÇç]/
 
 export type ReviewReason = 'ts' | 'foreign'
 
@@ -44,6 +51,22 @@ function buildStems(entries: Record<string, string>): Map<string, Stem> {
 }
 
 const normalize = (s: string) => s.replace(APOS_RE, "'")
+
+// new-alphabet word -> 1995 spelling, so the lexicon and rules below apply unchanged.
+// "sh" in new-alphabet text is two letters (Ishoq = Исҳоқ): the 1995 spelling is s'h.
+const NEW_TO_OLD: Record<string, string> = { ö: "o'", ğ: "g'", ş: 'sh', ç: 'ch', Ö: "O'", Ğ: "G'", Ş: 'SH', Ç: 'CH' }
+const newToOld = (word: string) =>
+  word.replace(/(s)(h)/gi, "$1'$2").replace(/[ÖöĞğŞşÇç]/g, (c) => NEW_TO_OLD[c])
+
+// 1995 spelling -> new alphabet (user dictionary entries)
+const OLD_TO_NEW: Record<string, string> = { "o'": 'ö', "g'": 'ğ', sh: 'ş', ch: 'ç' }
+const oldToNew = (word: string) =>
+  normalize(word)
+    .replace(/[og]'|sh|ch/gi, (m) => {
+      const to = OLD_TO_NEW[m.toLowerCase()]
+      return isUpper(m[0]) ? to.toUpperCase() : to
+    })
+    .replace(/s'h/gi, (m) => m[0] + m[2]) // Is'hoq = Ishoq: sh is no longer one letter
 
 // longest stem that starts the word and is followed by nothing / a suffix / anything (open stems)
 function findStem(word: string, ...maps: Map<string, Stem>[]): Stem | undefined {
@@ -170,7 +193,8 @@ function convertLower(w: string, src: string, stems: Map<string, Stem>[]): { out
 const looksForeign = (word: string) =>
   /c(?!h)|w[aeiou]/i.test(word) || /[a-z][A-Z][a-z]/.test(word)
 
-const LAT_WORD = `[A-Za-z]+(?:[${APOS}][A-Za-z]+)*[${APOS}]?`
+const LAT_LETTERS = 'A-Za-zÖöĞğŞşÇç'
+const LAT_WORD = `[${LAT_LETTERS}]+(?:[${APOS}][${LAT_LETTERS}]+)*[${APOS}]?`
 const PROTECTED = String.raw`https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w-]+\.[\w.-]+|@\w+`
 const LAT_TOKEN = new RegExp(`(${PROTECTED})|(${LAT_WORD})`, 'g')
 
@@ -180,8 +204,10 @@ export function createLatinToCyrillic(options: Options = {}) {
   const keepForeign = options.keepForeign ?? true
   const cache = new Map<string, { out: string; review?: Omit<Review, 'count'> }>()
 
-  function word(raw: string) {
-    const hit = cache.get(raw)
+  // isNew: the text is in the new alphabet (it has ö ğ ş ç), so "sh" there means с + ҳ
+  function word(raw: string, isNew: boolean) {
+    const cacheKey = isNew ? '\0' + raw : raw
+    const hit = cache.get(cacheKey)
     if (hit) return hit
 
     let src = raw
@@ -191,6 +217,8 @@ export function createLatinToCyrillic(options: Options = {}) {
       tail = src.slice(-1)
       src = src.slice(0, -1)
     }
+    const shown = src
+    if (isNew) src = newToOld(src)
 
     const norm = normalize(src)
     const lower = norm.toLowerCase()
@@ -202,27 +230,28 @@ export function createLatinToCyrillic(options: Options = {}) {
       res = { out: convertLower(lower, norm, stems).out + tail }
     } else if (keepForeign && looksForeign(src)) {
       const alt = convertLower(lower, norm, stems).out
-      res = { out: raw, review: { word: src, key: lower, result: src, alt, reason: 'foreign' } }
+      res = { out: raw, review: { word: shown, key: lower, result: shown, alt, reason: 'foreign' } }
     } else {
       const { out, flag } = convertLower(lower, norm, stems)
       res = { out: out + tail }
       if (flag === 'ts') {
         // same word with ц instead of тс
         const alt = out.replace(/тс/i, (m) => (isUpper(m[0]) ? 'Ц' : 'ц'))
-        res.review = { word: src, key: lower, result: out, alt, reason: 'ts' }
+        res.review = { word: shown, key: lower, result: out, alt, reason: 'ts' }
       }
     }
 
-    cache.set(raw, res)
+    cache.set(cacheKey, res)
     return res
   }
 
   return function convert(text: string): Conversion {
     const review = new Map<string, Review>()
+    const isNew = NEW_LETTERS.test(text)
 
     const out = text.replace(LAT_TOKEN, (match, prot: string | undefined) => {
       if (prot) return match
-      const res = word(match)
+      const res = word(match, isNew)
       if (res.review) {
         const seen = review.get(res.review.key)
         if (seen) seen.count++
@@ -247,7 +276,7 @@ function lexiconStems() {
   return LEXICON_STEMS
 }
 
-// ---------- Cyrillic -> Latin (official 1995 alphabet) ----------
+// ---------- Cyrillic -> Latin (1995 alphabet, or the new one) ----------
 
 const CYR: Record<string, string> = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j',
@@ -257,19 +286,24 @@ const CYR: Record<string, string> = {
   я: 'ya', ў: 'oʻ', қ: 'q', ғ: 'gʻ', ҳ: 'h',
 }
 
+const CYR_NEW: Record<string, string> = { ў: 'ö', ғ: 'ğ', ш: 'ş', щ: 'ş', ч: 'ç', ц: 's' }
+
 const CYR_VOWELS = 'аеёиоуэюяў'
 const CYR_WORD = /[А-Яа-яЁёЎўҚқҒғҲҳ]+/g
 
 export function createCyrillicToLatin(options: Options = {}) {
   const unicode = options.apostrophe === 'unicode'
+  const isNew = options.alphabet === 'new'
   const fix = (s: string) => (unicode ? s : s.replace(APOS_RE, "'"))
+  const table = isNew ? { ...CYR, ...CYR_NEW } : CYR
 
   // user dictionary in reverse: Cyrillic word -> Latin word (exact matches)
   const reverse = new Map<string, string>()
   for (const [lat, cyr] of Object.entries(options.dictionary ?? {})) {
     if (lat.endsWith('*')) continue
     // o' g' -> oʻ gʻ, any other ' is the tutuq belgisi ʼ
-    reverse.set(cyr.toLowerCase(), fix(lat.replace(/([og])'/gi, '$1ʻ').replace(/'/g, 'ʼ')))
+    const spelled = isNew ? oldToNew(lat) : lat.replace(/([og])'/gi, '$1ʻ')
+    reverse.set(cyr.toLowerCase(), fix(spelled.replace(/'/g, 'ʼ')))
   }
 
   function word(w: string): string {
@@ -283,17 +317,17 @@ export function createCyrillicToLatin(options: Options = {}) {
       const prev = w[i - 1] ?? ''
       const next = w[i + 1] ?? ''
       const prevLower = prev.toLowerCase()
-      let lat = CYR[lower]
+      let lat = table[lower]
 
       if (lower === 'е' && (!prev || CYR_VOWELS.includes(prevLower) || prevLower === 'ъ' || prevLower === 'ь')) {
         lat = 'ye' // ер = yer, поезд = poyezd
-      } else if (lower === 'ц') {
+      } else if (lower === 'ц' && !isNew) {
         lat = prev && CYR_VOWELS.includes(prevLower) ? 'ts' : 's' // цирк = sirk, милиция = militsiya
-      } else if (lower === 'ъ' && (/[еёюя]/i.test(next) || /[ўғ]/i.test(prev))) {
+      } else if (lower === 'ъ' && (/[еёюя]/i.test(next) || (!isNew && /[ўғ]/i.test(prev)))) {
         lat = '' // объект = obyekt, мўъжиза = mo'jiza (one apostrophe)
       } else if (lower === 'ь' && next.toLowerCase() === 'о') {
         lat = 'y' // медальон = medalyon
-      } else if (lower === 'с' && next.toLowerCase() === 'ҳ') {
+      } else if (lower === 'с' && next.toLowerCase() === 'ҳ' && !isNew) {
         lat = 'sʼ' // Исҳоқ = Isʼhoq (not Ishoq)
       }
 

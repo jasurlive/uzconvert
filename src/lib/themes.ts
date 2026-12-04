@@ -25,3 +25,7 @@ export const THEMES: readonly Theme[] = EXTRA_THEMES_ENABLED
 
 export const isTheme = (value: unknown): value is Theme =>
   THEMES.includes(value as Theme)
+
+// dark themes go in their own group of the settings picker, the rest under "Light"
+const DARK: readonly Theme[] = ['dark', 'charcoal']
+export const isDarkTheme = (theme: Theme) => DARK.includes(theme)

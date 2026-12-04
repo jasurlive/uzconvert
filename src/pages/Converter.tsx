@@ -90,6 +90,19 @@ export default function Converter() {
             : "Uzbek Cyrillic → Latin"
         }
       >
+        {c.direction === "cyr2lat" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={c.alphabet === "new"}
+            className={`page-button conv-alphabet ${c.alphabet === "new" ? "is-active" : ""}`}
+            onClick={c.toggleAlphabet}
+            title="Latin side: new alphabet (ö ğ ş ç) or 1995 alphabet (oʻ gʻ sh ch)"
+          >
+            {c.alphabet === "new" ? "Öğ Şç" : "Oʻgʻ Shch"}
+            <span className="conv-hide-sm">{c.alphabet === "new" ? "New alphabet" : "1995 alphabet"}</span>
+          </button>
+        )}
         <button
           type="button"
           className="page-button page-button-icon conv-swap"

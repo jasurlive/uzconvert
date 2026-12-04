@@ -60,7 +60,8 @@ export default function Info() {
         </ul>
         <p className="page-text page-small">
           Cyrillic → Latin follows the official alphabet: цирк → sirk, милиция → militsiya, объект → obyekt,
-          Исҳоқ → Is'hoq. Pick o' or oʻ in Settings.
+          Исҳоқ → Is'hoq. Pick o' or oʻ in Settings. Switch on the new alphabet to get ö ğ ş ç instead
+          (Ўзбекистон → Özbekiston, шаҳар → şahar, цирк → sirk); Latin → Cyrillic reads both alphabets.
         </p>
       </section>
 

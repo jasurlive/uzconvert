@@ -68,6 +68,28 @@ test('Cyrillic -> Latin with official apostrophes', () => {
   assert.equal(cyrillicToLatin("Ўзбекистон маъно ғалаба", { apostrophe: 'unicode' }), 'Oʻzbekiston maʼno gʻalaba')
 })
 
+test('Cyrillic -> new Latin alphabet', () => {
+  const opts = { alphabet: 'new' } as const
+  assert.equal(cyrillicToLatin('Ўзбекистон ЎЗБЕКИСТОН ғалаба тоғ', opts), 'Özbekiston ÖZBEKISTON ğalaba toğ')
+  assert.equal(cyrillicToLatin('шаҳар ШАҲАР Шаҳар чой Чой щётка', opts), 'şahar ŞAHAR Şahar çoy Çoy şyotka')
+  assert.equal(cyrillicToLatin('цирк милиция объект Исҳоқ', opts), 'sirk milisiya obyekt Ishoq')
+  assert.equal(cyrillicToLatin('маъно мўъжиза', opts), "ma'no mö'jiza")
+  assert.equal(cyrillicToLatin('маъно', { ...opts, apostrophe: 'unicode' }), 'maʼno')
+  assert.equal(cyrillicToLatin('Спецназ шоу', { ...opts, dictionary: { spetsnaz: 'спецназ', "sho'u": 'шоу' } }), 'Spetsnaz şöu')
+})
+
+test('Latin -> Cyrillic reads the new alphabet', () => {
+  assert.equal(latinToCyrillic('Özbekiston ÖZBEKISTON ğalaba toğ yöl'), 'Ўзбекистон ЎЗБЕКИСТОН ғалаба тоғ йўл')
+  assert.equal(latinToCyrillic('Şahar ŞAHAR çoy Ishoq'), 'Шаҳар ШАҲАР чой Исҳоқ')
+  assert.equal(latinToCyrillic('shahar Ishoq'), 'шаҳар Ишоқ') // no new letters: 1995 text
+})
+
+test('round trip in the new alphabet', () => {
+  const cyr = "Ўзбекистон Республикаси Президенти йиғилишда маъруза қилди. Етти киши кетса ҳам, иш тўхтамайди. Исҳоқ чой ичди."
+  const lat = cyrillicToLatin(cyr, { alphabet: 'new' })
+  assert.equal(latinToCyrillic(lat), cyr)
+})
+
 test('round trip keeps native words', () => {
   const text = "O'zbekiston Respublikasi Prezidenti yig'ilishda ma'ruza qildi. Yetti kishi ketsa ham, ish to'xtamaydi."
   assert.equal(cyrillicToLatin(latinToCyrillic(text)), text)
