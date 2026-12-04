@@ -16,7 +16,7 @@ export function useConverter() {
     load<State>(KEY, { text: '', direction: 'lat2cyr' }),
   )
   const { text, direction } = state
-  const { settings } = useSettings()
+  const { settings, update } = useSettings()
   const { words } = useDictionary()
 
   useEffect(() => save(KEY, state), [state])
@@ -37,6 +37,8 @@ export function useConverter() {
     review,
     pending: deferred !== text,
     direction,
+    alphabet: settings.alphabet,
+    toggleAlphabet: () => update({ alphabet: settings.alphabet === 'new' ? 'old' : 'new' }),
     setText: (value: string) => set((s) => (s.text === value ? s : { ...s, text: value })),
     clear: () => set((s) => (s.text ? { ...s, text: '' } : s)),
     // result becomes the new input, so you can keep editing it

@@ -1,8 +1,9 @@
 /* ---------- theme tokens ---------- */
 /* set via <html data-theme="light|dark|linen|fjord|matte|charcoal|paper"> (see lib/themes.ts, useTheme + index.html) */
+/* plain [data-theme] selectors (not :root only) so any element can preview a palette, e.g. the settings theme tiles */
 
 :root,
-:root[data-theme='light'] {
+[data-theme='light'] {
   color-scheme: light;
   --bg: #eef2f7;
   --bg-elev: #ffffff;
@@ -19,7 +20,7 @@
   --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
 }
 
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   color-scheme: dark;
   --bg: #080e1a;
   --bg-elev: #0d1526;
@@ -40,7 +41,7 @@
 /* turn off with VITE_ENABLE_EXTRA_THEMES=false */
 
 /* warm off-white, oak/taupe accent */
-:root[data-theme='linen'] {
+[data-theme='linen'] {
   color-scheme: light;
   --bg: #f4f1ec;
   --bg-elev: #fbfaf7;
@@ -58,7 +59,7 @@
 }
 
 /* cool misty grey, muted slate-blue accent */
-:root[data-theme='fjord'] {
+[data-theme='fjord'] {
   color-scheme: light;
   --bg: #eef1f3;
   --bg-elev: #f8fafb;
@@ -76,7 +77,7 @@
 }
 
 /* matte: soft stone grey, low-glare, muted clay accent */
-:root[data-theme='matte'] {
+[data-theme='matte'] {
   color-scheme: light;
   --bg: #e8e6e3;
   --bg-elev: #f0eeeb;
@@ -94,7 +95,7 @@
 }
 
 /* charcoal dark */
-:root[data-theme='charcoal'] {
+[data-theme='charcoal'] {
   color-scheme: dark;
   --bg: #181818;
   --bg-elev: #202020;
@@ -112,7 +113,7 @@
 }
 
 /* paper: monochrome off-white, black ink accent (light twin of charcoal) */
-:root[data-theme='paper'] {
+[data-theme='paper'] {
   color-scheme: light;
   --bg: #fafafa;
   --bg-elev: #ffffff;
